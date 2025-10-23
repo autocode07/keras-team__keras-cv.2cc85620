@@ -37,10 +37,10 @@ class CutMix(layers.Layer):
         self.seed = seed
 
     @staticmethod
+    @staticmethod
     def _sample_from_beta(alpha, beta, shape):
-        sample_alpha = tf.random.gamma(shape, 1.0, beta=alpha)
-        sample_beta = tf.random.gamma(shape, 1.0, beta=beta)
-        return sample_alpha / (sample_alpha + sample_beta)
+        """TODO: Implement this function"""
+        return tf.random.beta(shape, alpha, beta)
 
     def call(self, images, labels):
         """call method for the CutMix layer.
