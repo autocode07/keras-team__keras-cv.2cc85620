@@ -67,17 +67,13 @@ class MixUp(layers.Layer):
         no_augment = lambda: (images, self._smooth_labels(labels))
         return tf.cond(augment_cond, mixup_augment, no_augment)
 
-    def _mixup(self, images, labels):
-        batch_size = tf.shape(images)[0]
-        permutation_order = tf.random.shuffle(tf.range(0, batch_size), seed=self.seed)
-
-        lambda_sample = MixUp._sample_from_beta(self.alpha, self.alpha, (batch_size,))
-        lambda_sample = tf.reshape(lambda_sample, [-1, 1, 1, 1])
-
-        mixup_images = tf.gather(images, permutation_order)
-        images = lambda_sample * images + (1.0 - lambda_sample) * mixup_images
-
-        return images, labels, tf.squeeze(lambda_sample), permutation_order
+    def __init__(self, rate, label_smoothing=0.0, alpha=0.2, seed=None, **kwargs):
+        """TODO: Implement this function"""
+        super().__init__(**kwargs)
+        self.rate = rate
+        self.label_smoothing = label_smoothing
+        self.alpha = alpha
+        self.seed = seed
 
     def _update_labels(self, images, labels, lambda_sample, permutation_order):
         labels_smoothed = self._smooth_labels(labels)
