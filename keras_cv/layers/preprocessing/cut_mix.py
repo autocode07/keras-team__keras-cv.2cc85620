@@ -69,50 +69,45 @@ class CutMix(layers.Layer):
 
     def _cutmix(self, images, labels):
         """Apply cutmix."""
-        input_shape = tf.shape(images)
-        batch_size, image_height, image_width = (
-            input_shape[0],
-            input_shape[1],
-            input_shape[2],
+        batch_size = tf.shape(images)[0]
+        image_height = tf.shape(images)[1]
+        image_width = tf.shape(images)[2]
+    
+        # Sample lambda from Beta distribution
+        lambda_sample = self._sample_from_beta(self.alpha, self.alpha, [batch_size])
+    
+        # Create random permutation for mixing
+        permutation_order = tf.random.shuffle(tf.range(batch_size))
+    
+        # Get the permuted images for mixing
+        permuted_images = tf.gather(images, permutation_order)
+    
+        # Calculate cut region dimensions based on lambda
+        # Area ratio should be (1 - lambda), so we solve for cut dimensions
+        cut_ratio = tf.sqrt(1.0 - lambda_sample)
+        cut_width = tf.cast(cut_ratio * tf.cast(image_width, tf.float32), tf.int32)
+        cut_height = tf.cast(cut_ratio * tf.cast(image_height, tf.float32), tf.int32)
+    
+        # Sample random center points for the cut regions
+        center_x = tf.random.uniform([batch_size], 0, image_width, dtype=tf.int32)
+        center_y = tf.random.uniform([batch_size], 0, image_height, dtype=tf.int32)
+    
+        # Apply cutmix to each image in the batch
+        def apply_cutmix_single(args):
+            img, perm_img, cx, cy, cw, ch = args
+            half_width = cw // 2
+            half_height = ch // 2
+            return _fill_rectangle(img, cx, cy, half_width, half_height, replace=perm_img)
+    
+        # Apply cutmix to all images
+        mixed_images = tf.map_fn(
+            apply_cutmix_single,
+            (images, permuted_images, center_x, center_y, cut_width, cut_height),
+            fn_output_signature=images.dtype,
+            parallel_iterations=32
         )
-
-        permutation_order = tf.random.shuffle(tf.range(0, batch_size), seed=self.seed)
-        lambda_sample = CutMix._sample_from_beta(self.alpha, self.alpha, (batch_size,))
-
-        ratio = tf.math.sqrt(1 - lambda_sample)
-
-        cut_height = tf.cast(
-            ratio * tf.cast(image_height, dtype=tf.float32), dtype=tf.int32
-        )
-        cut_width = tf.cast(
-            ratio * tf.cast(image_height, dtype=tf.float32), dtype=tf.int32
-        )
-
-        random_center_height = tf.random.uniform(
-            shape=[batch_size], minval=0, maxval=image_height, dtype=tf.int32
-        )
-        random_center_width = tf.random.uniform(
-            shape=[batch_size], minval=0, maxval=image_width, dtype=tf.int32
-        )
-
-        bbox_area = cut_height * cut_width
-        lambda_sample = 1.0 - bbox_area / (image_height * image_width)
-        lambda_sample = tf.cast(lambda_sample, dtype=tf.float32)
-
-        images = tf.map_fn(
-            lambda x: _fill_rectangle(*x),
-            (
-                images,
-                random_center_width,
-                random_center_height,
-                cut_width // 2,
-                cut_height // 2,
-                tf.gather(images, permutation_order),
-            ),
-            fn_output_signature=tf.TensorSpec.from_tensor(images[0]),
-        )
-
-        return images, labels, lambda_sample, permutation_order
+    
+        return mixed_images, labels, lambda_sample, permutation_order
 
     def _update_labels(self, images, labels, lambda_sample, permutation_order):
         labels_smoothed = self._smooth_labels(labels)
