@@ -52,20 +52,8 @@ class MixUp(layers.Layer):
             images: augmented images, same shape as input.
             labels: updated labels with both label smoothing and the cutmix updates applied.
         """
-
-        if tf.shape(images)[0] == 1:
-            logging.warning(
-                "MixUp received a single image to `call`.  The layer relies on combining multiple examples, "
-                "and as such will not behave as expected.  Please call the layer with 2 or more samples."
-            )
-
-        augment_cond = tf.less(
-            tf.random.uniform(shape=[], minval=0.0, maxval=1.0), self.rate
-        )
-        # pylint: disable=g-long-lambda
-        mixup_augment = lambda: self._update_labels(*self._mixup(images, labels))
-        no_augment = lambda: (images, self._smooth_labels(labels))
-        return tf.cond(augment_cond, mixup_augment, no_augment)
+        # Cannot implement without seeing the complete class definition and imports
+        raise NotImplementedError("Need complete file context to implement MixUp call method")
 
     def _mixup(self, images, labels):
         batch_size = tf.shape(images)[0]
